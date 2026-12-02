@@ -53,58 +53,66 @@ Submission Details
 This is a group project.
 
 # RESEARCH QUESTIONS (1 High → 2 Mid-level → Action + Target Each)
+*Revised after proposal feedback. The dashboard follows these questions.*
+
 **(1) How has the movie industry’s output and commercial performance changed over time?**
 
-*Mid-level 1) How have the number of releases and the average revenue per film changed by year?*
+*Mid-level 1) How have the number of releases and the revenue per film changed by year?*
 
-Action: Compute Derived Value then Correlate
+Action: Compute Derived Value, then Correlate
 
-Target: count of films and mean revenue per release year, compared against year
+Target: count of films and mean/median `revenue_adj` per release year, compared against year
 
-*Mid level 2) Which years or decades had unusually high or low total box-office revenue?*
+*Mid-level 2) Which years or decades had unusually high or low total box-office revenue?*
 
-Action: Find Extremes or Anomalies
+Action: Compute Derived Value (totals by year or decade), then Extremum
 
-Target: total revenue aggregated by year or decade.
+Target: total `revenue_adj` per year or decade, flagged where |z| > 1.5
 
-**(2) How does a movie’s runtime correlate w/ viewership and score?**
+**(2) How do a film’s characteristics, such as runtime, relate to its reach (TMDb popularity and revenue) and its reception (ratings)?**
 
-*Mid level 1) Do longer runtimes correlate with lower viewership?*
+*Mid-level 1) Do longer movies get less attention (TMDb popularity) or earn less (revenue)?*
 
-Action: Correlate, Co-Variance, Trend
+Action: Correlate
 
-Target: Plot runtime against ‘popularity’ value and ‘revenue’, see how those change as runtime increases
+Target: `runtime` against `popularity` and `revenue_adj` (Spearman correlation, with the median per runtime bracket)
 
-*Mid level 2) Do longer runtimes correlate with higher scores?*
+*Mid-level 2) Do longer movies get higher scores?*
 
-Action: Correlate, Characterize Distribution
+Action: Compute Derived Value (runtime brackets), then Characterize Distribution
 
-Target: average scores grouped by runtime
+Target: `vote_average` distribution per runtime bracket
 
 **(3) How do genres differ in profitability and audience reception?**
 
-*Mid level 1) How are average ratings spread within each genre, and which genres vary most?*
+*Mid-level 1) How are average ratings spread within each genre, and which genres vary most?*
 
-Action: Characterize Distribution.
+Action: Characterize Distribution
 
-Target: vote average, grouped by genre
+Target: `vote_average`, grouped by genre (median, standard deviation)
 
-*Mid level 2) Which genres earn the most median profit, and has that ranking shifted across decades?*
+*Mid-level 2) Which genres earn the most median profit, and has that ranking shifted across decades?*
 
-Action: Compute Derived Value, Sort
+Action: Compute Derived Value (median profit = `revenue_adj` − `budget_adj`), Filter (by decade), then Sort
 
-Target: median profit per genre, per decade
+Target: genre rank by median profit, per decade
 
-**4. What factors are associated with a movie’s critical success, and is critical success tied to commercial success?**
+**(4) Is critical success tied to commercial success?**
 
-*Mid level 1) Which genres, runtimes, and directors tend to get the highest audience ratings?*
+*Mid-level 1) Do highly rated movies make more money, and has that relationship changed by decade?*
 
-Action: filter, correlate
+Action: Correlate, then Filter (by decade)
 
-Target: vote_average against revenue_adj, grouped by decade (release_year)
+Target: `vote_average` against log `revenue_adj`, with the correlation (r) per decade
 
-*Mid level 2) Do highly rated movies also make more money, and has that relationship changed over time?*
+*Mid-level 2) Which films break the pattern: hits nobody loved, or loved films nobody saw?*
 
-Action: Find anomalies
+Action: Find Anomalies
 
-Target: movies that fall far from the trend between vote_average and revenue_adj
+Target: films farthest from the trend between `vote_average` and `revenue_adj` (largest residuals)
+
+# DATA NOTES
+
+* **Missing budget and revenue are filtered out, not fixed.** Zero values, and values under $10K (almost always data-entry errors), are treated as missing and left out of the money charts. About 4,750 films report revenue, and about 3,800 report both budget and revenue, so profit covers those films only. This is a limitation of the analysis.
+* **All money uses the inflation-adjusted columns** (`budget_adj`, `revenue_adj`, in 2010 dollars) that come with the dataset.
+* **Popularity is a TMDb site metric**, based on activity on TMDb such as views and votes. It is not a count of viewers or tickets sold.
