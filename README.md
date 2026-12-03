@@ -116,3 +116,20 @@ Target: films farthest from the trend between `vote_average` and `revenue_adj` (
 * **Missing budget and revenue are filtered out, not fixed.** Zero values, and values under $10K (almost always data-entry errors), are treated as missing and left out of the money charts. About 4,750 films report revenue, and about 3,800 report both budget and revenue, so profit covers those films only. This is a limitation of the analysis.
 * **All money uses the inflation-adjusted columns** (`budget_adj`, `revenue_adj`, in 2010 dollars) that come with the dataset.
 * **Popularity is a TMDb site metric**, based on activity on TMDb such as views and votes. It is not a count of viewers or tickets sold.
+* **Revenue is box office only.** Home video, TV and streaming income is not counted, though it has been a large part of what films earn since the 1980s. *The Shawshank Redemption* is the classic case: it flopped in theaters in 1994 and found its audience on video and cable.
+* **Coverage grows over time.** TMDb started in 2008 and is filled in by its users, so recent years are close to complete (about 700 films for 2014) while older years mostly list well-remembered films (32 for 1960). The rise in film counts is partly a coverage effect. In the 1960s only 5–14 films a year report revenue, so per-film figures for those years rest on a few hits (1965 is *The Sound of Music*, *Thunderball* and *Doctor Zhivago*).
+* **Re-releases inflate older hits.** Lifetime grosses include later re-releases (*Star Wars* counts its 1997 Special Edition; *The Exorcist*, *E.T.*, *The Jungle Book* and *One Hundred and One Dalmatians* were also re-released), and the whole total is adjusted at the original year's inflation rate.
+* **Ratings are given in hindsight.** TMDb votes were mostly cast after 2008, so older films that are still watched (often classics) rate higher: among films with 50+ votes, the 1960s average 6.95 and the 2000s 6.1. The runtime–rating pattern still holds for films released since 1990.
+* **Worldwide markets and ticket prices changed.** Recent revenue includes international markets, such as China, that barely mattered to Hollywood in earlier decades, and 3D and IMAX surcharges after *Avatar* (2009) raised revenue per ticket. U.S. ticket sales peaked in 2002.
+* **Incomplete years.** The 2010s cover only 2010–2015 (so decade totals undercount them), and 2015 lists fewer films than 2014 (629 vs 700).
+* **Corrections and quirks.** *The Net* (1995) lists $1,106,279,658 in revenue, its $110,627,965 worldwide gross with an extra digit, so both loaders divide it by 10. Some revenue figures look U.S.-only rather than worldwide (*Whiplash* lists about $14M, close to its U.S. gross, against $40–50M worldwide). A few TV titles are included (TV movies, and the HBO series *The Jinx*), and some genre tags are loose (*Jackass Number Two* and *Selena* are tagged Documentary). Only 34 documentaries report profit, most released after 2000.
+
+## Historical context for the charts
+
+* **1965:** *The Sound of Music*, the peak of long "roadshow" epics. This is why 10% of 1960s films run 150+ minutes, and why 1965 tops the per-film revenue chart.
+* **1967–68:** *Bonnie and Clyde* and *The Graduate* start "New Hollywood", and the MPAA rating system replaces the Hays Code.
+* **1975–77:** *Jaws* and *Star Wars* begin the wide-release summer blockbuster. After this, revenue goes more and more to a few hits.
+* **1980s:** home video becomes a major income source that box-office data misses.
+* **1989–99:** Disney's animation revival, then *Toy Story* (1995), the first fully computer-animated feature. Animation rises to #1 by median profit in the 2000s.
+* **2000s:** *The Lord of the Rings*, *Harry Potter* and superhero films (*Spider-Man* in 2002, Marvel from 2008) lift fantasy and science fiction. Low-budget horror (*Saw*, *Paranormal Activity*) brings horror back. Mid-budget dramas lose ground to franchise films.
+* **2010s:** small films often get a token theater run next to a video-on-demand release, which is why many of the "loved but unseen" outliers report only $10–20K.

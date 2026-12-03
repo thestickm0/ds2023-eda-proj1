@@ -37,6 +37,10 @@ DISPLAY_FAMILY = [DISPLAY, 'DejaVu Sans']     # DejaVu fills glyphs the display 
 
 # ------------------------------------------------------------------ data
 movies = pd.read_csv('tmdb-movies.csv').drop_duplicates()
+# Data fix: The Net (1995) lists $1.106B in revenue, its $110.6M worldwide gross with an extra digit
+the_net = movies['imdb_id'] == 'tt0113957'
+movies.loc[the_net, 'revenue'] //= 10
+movies.loc[the_net, 'revenue_adj'] /= 10
 for col in ['budget_adj', 'revenue_adj']:
     movies[col] = movies[col].replace(0, np.nan).where(lambda s: s >= 1e4)
 movies['profit'] = movies['revenue_adj'] - movies['budget_adj']
@@ -252,6 +256,7 @@ for y in [19.9, H - 0.18]:                                   # sprocket holes
 text(W / 2, 20.13,
      'Data: TMDb movie dataset, 10,865 films released 1960–2015. Money is inflation-adjusted to 2010 dollars; '
      f'profit = revenue − budget, for the {movies["profit"].notna().sum():,} films that report both. '
+     'Revenue is box office only (no home video, TV or streaming income). '
      'Ratings are TMDb user averages; genre averages use films with 50+ votes. '
      'Genres need 30+ films with profit data, and a film counts toward every genre it is tagged with. '
      'These are associations, not causes.',
