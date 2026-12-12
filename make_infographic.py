@@ -6,6 +6,7 @@ and a film-strip credits footer.
 Run:  python make_infographic.py
 """
 import textwrap
+from pathlib import Path
 
 import matplotlib
 matplotlib.use('Agg')
@@ -25,15 +26,26 @@ CHARCOAL = '#2b2724'    # theater dark: ink, film strip, "Animation"
 INK2, MUTED = '#5c564f', '#8a847a'
 GRID, GRAY_MARK, DOT = '#ddd8cc', '#c9c3b6', '#bdb6a6'
 
+# Fonts: the Mac fonts the poster was designed with, else the open-licensed look-alikes bundled
+# in fonts/ (Anton for DIN Condensed, Fira Sans for Avenir Next), so the layout fits on any computer.
+for font_file in (Path(__file__).resolve().parent / 'fonts').glob('*.ttf'):
+    font_manager.fontManager.addfont(str(font_file))
 available = {f.name for f in font_manager.fontManager.ttflist}
 def first_font(options):
     return next((f for f in options if f in available), 'DejaVu Sans')
-DISPLAY = first_font(['DIN Condensed', 'Futura', 'Avenir Next Condensed', 'Arial Narrow'])   # marquee lettering
-BODY = first_font(['Avenir Next', 'Helvetica Neue', 'Helvetica', 'Arial'])
+DISPLAY = first_font(['DIN Condensed', 'Anton'])   # marquee lettering
+BODY = first_font(['Avenir Next', 'Fira Sans'])
 plt.rcParams.update({'font.family': [BODY, 'DejaVu Sans'], 'text.color': CHARCOAL,
                      'axes.labelcolor': INK2, 'xtick.color': MUTED, 'ytick.color': MUTED,
                      'axes.edgecolor': GRAY_MARK})
 DISPLAY_FAMILY = [DISPLAY, 'DejaVu Sans']     # DejaVu fills glyphs the display face lacks (≠, →)
+# Anton has much taller capitals than DIN Condensed and only one weight: scale it to DIN's cap height
+DISPLAY_SCALE = 1.0 if DISPLAY == 'DIN Condensed' else 0.8
+DISPLAY_WEIGHT = 'normal' if DISPLAY == 'Anton' else 'bold'
+# Anton's tall ascender puts its capitals 0.31 x the font size below a 'top' anchor; DIN's sit right at it
+DISPLAY_DROP = 0.31 if DISPLAY == 'Anton' else 0.0
+# Anton's own ≠ glyph is drawn as a plain '=', so draw that symbol with math text (DejaVu) instead
+NOT_EQUAL = r'$\!\neq\!$' if DISPLAY == 'Anton' else '≠'
 
 # ------------------------------------------------------------------ data
 movies = pd.read_csv('tmdb-movies.csv').drop_duplicates()
@@ -138,7 +150,9 @@ def text(x, y, s, size, width=None, display=False, **kw):
         s = '\n'.join(textwrap.fill(p, width, break_on_hyphens=False) for p in s.split('\n'))
     if display:
         kw.setdefault('fontfamily', DISPLAY_FAMILY)
-        kw.setdefault('fontweight', 'bold')
+        kw.setdefault('fontweight', DISPLAY_WEIGHT)
+        size *= DISPLAY_SCALE
+        y -= DISPLAY_DROP * size / 72 * {'top': 1, 'center': 0.5}.get(kw.get('va', 'top'), 0)
     kw.setdefault('va', 'top')
     return page.text(x, y, s, fontsize=size, **kw)
 
@@ -188,7 +202,7 @@ for i, (label, big, small) in enumerate(tickets):
     text(tx + 0.25, ty + 1.2, small, 10.5, width=37, color=INK2, linespacing=1.35)
 
 # ---- feature 1: rank slope chart
-text(X0, 6.6, 'RATED HIGHEST ≠ EARNS MOST', 28, display=True)
+text(X0, 6.6, f'RATED HIGHEST {NOT_EQUAL} EARNS MOST', 28, display=True)
 text(X0, 7.07, 'Each line follows one genre from its rank by average audience rating (left) '
                'to its rank by median profit per film (right). Genres that move 9 or more places are '
                'highlighted.', 12, width=110, color=INK2, linespacing=1.35)
@@ -238,7 +252,8 @@ for k in range(1, N_GENRES + 1):
     ax.text(-0.93, k, str(k), ha='left', va='center', fontsize=9.5, color=MUTED)
     ax.text(1.93, k, str(k), ha='right', va='center', fontsize=9.5, color=MUTED)
 
-head_style = dict(va='bottom', fontsize=12.5, color=MUTED, fontfamily=DISPLAY_FAMILY, fontweight='bold')
+head_style = dict(va='bottom', fontsize=12.5 * DISPLAY_SCALE, color=MUTED, fontfamily=DISPLAY_FAMILY,
+                  fontweight=DISPLAY_WEIGHT)
 ax.text(-0.05, -0.15, 'AVG RATING (0–10)', ha='right', **head_style)
 ax.text(1.05, -0.15, 'MEDIAN PROFIT', ha='left', **head_style)
 ax.text(-0.93, -0.15, 'RANK', ha='left', **head_style)
