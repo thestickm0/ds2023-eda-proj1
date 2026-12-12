@@ -145,16 +145,30 @@ page.set_xlim(0, W)
 page.set_ylim(H, 0)
 page.axis('off')
 
-def text(x, y, s, size, width=None, display=False, **kw):
+def text(x, y, s, size, width=None, display=False, max_width=None, **kw):
+    """Place text in page inches. If it is wider than max_width (default: up to the right margin,
+    or between the margins when centred), the font shrinks until it fits, so a wider fallback
+    font can never push text off the page or out of its card."""
     if width:
         s = '\n'.join(textwrap.fill(p, width, break_on_hyphens=False) for p in s.split('\n'))
     if display:
         kw.setdefault('fontfamily', DISPLAY_FAMILY)
         kw.setdefault('fontweight', DISPLAY_WEIGHT)
         size *= DISPLAY_SCALE
-        y -= DISPLAY_DROP * size / 72 * {'top': 1, 'center': 0.5}.get(kw.get('va', 'top'), 0)
     kw.setdefault('va', 'top')
-    return page.text(x, y, s, fontsize=size, **kw)
+    if max_width is None:
+        max_width = (W - 2 * X0) if kw.get('ha') == 'center' else X1 - x
+    t = page.text(x, y, s, fontsize=size, **kw)
+    renderer = fig.canvas.get_renderer()
+    for _ in range(3):                                   # shrink to fit (converges in 1-2 steps)
+        actual = t.get_window_extent(renderer).width / fig.dpi
+        if actual <= max_width:
+            break
+        size *= max_width / actual * 0.99
+        t.set_fontsize(size)
+    if display:                                          # Anton: lift capitals up to the anchor
+        t.set_y(y - DISPLAY_DROP * size / 72 * {'top': 1, 'center': 0.5}.get(kw['va'], 0))
+    return t
 
 def rect(x, y, w, h, color, radius=0.0, **kw):
     style = f'round,pad=0,rounding_size={radius}' if radius else 'square,pad=0'
@@ -197,9 +211,10 @@ for i, (label, big, small) in enumerate(tickets):
     for nx in [tx, tx + tw]:                                     # punched notches
         page.add_patch(Circle((nx, ty + 0.47), 0.13, color=CREAM, lw=0))
     page.plot([tx + 0.2, tx + tw - 0.2], [ty + 0.47] * 2, color='#b3ac9c', lw=1.2, ls=(0, (2, 3)))
-    text(tx + 0.25, ty + 0.17, label, 12.5, display=True, color=CURTAIN)
-    text(tx + 0.25, ty + 0.6, big, 44, display=True, color=CHARCOAL)
-    text(tx + 0.25, ty + 1.2, small, 10.5, width=37, color=INK2, linespacing=1.35)
+    card_w = tw - 0.5                                            # text area inside the card
+    text(tx + 0.25, ty + 0.17, label, 12.5, display=True, color=CURTAIN, max_width=card_w)
+    text(tx + 0.25, ty + 0.6, big, 44, display=True, color=CHARCOAL, max_width=card_w)
+    text(tx + 0.25, ty + 1.2, small, 10.5, width=37, color=INK2, linespacing=1.35, max_width=card_w)
 
 # ---- feature 1: rank slope chart
 text(X0, 6.6, f'RATED HIGHEST {NOT_EQUAL} EARNS MOST', 28, display=True)
@@ -304,7 +319,8 @@ ax2.text(2.05, 10 ** (slope * 2.05 + intercept) * 2.2, 'average trend', fontsize
 # ---- takeaway panel
 rect(X0, 18.5, X1 - X0, 1.0, STONE, radius=0.12)
 page.add_patch(Rectangle((X0, 18.5), 0.09, 1.0, facecolor=CURTAIN, edgecolor='none'))
-text(X0 + 0.35, 19.0, 'THE\nTAKEAWAY', 19, display=True, color=CURTAIN, va='center', linespacing=0.95)
+text(X0 + 0.35, 19.0, 'THE\nTAKEAWAY', 19, display=True, color=CURTAIN, va='center', linespacing=0.95,
+     max_width=1.25)
 text(X0 + 1.75, 19.0,
      'Acclaim and profit reward different kinds of films. The most dependable money comes from broad, '
      'family-friendly spectacle (animation, adventure, fantasy, action), while the films audiences rate '
