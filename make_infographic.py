@@ -45,23 +45,54 @@ for col in ['budget_adj', 'revenue_adj']:
     movies[col] = movies[col].replace(0, np.nan).where(lambda s: s >= 1e4)
 movies['profit'] = movies['revenue_adj'] - movies['budget_adj']
 
-genres = (movies.dropna(subset=['genres'])
-          .assign(genre=lambda d: d['genres'].str.split('|'))
-          .explode('genre'))
-genres = genres[genres['genre'] != 'TV Movie']
+def genre_table(df, min_films=30):
+    """Median profit, average rating (films with 50+ votes) and ranks for each genre."""
+    gen = (df.dropna(subset=['genres'])
+           .assign(genre=lambda d: d['genres'].str.split('|'))
+           .explode('genre'))
+    gen = gen[gen['genre'] != 'TV Movie']
+    t = gen.dropna(subset=['profit']).groupby('genre').agg(profit=('profit', 'median'), n=('id', 'count'))
+    t['rating'] = gen[gen['vote_count'] >= 50].groupby('genre')['vote_average'].mean()
+    t = t[t['n'] >= min_films].dropna()
+    t['rank_rating'] = t['rating'].rank(ascending=False, method='first').astype(int)
+    t['rank_profit'] = t['profit'].rank(ascending=False, method='first').astype(int)
+    t['shift'] = t['rank_rating'] - t['rank_profit']      # + means it earns better than it rates
+    return t
 
-g = genres.dropna(subset=['profit']).groupby('genre').agg(profit=('profit', 'median'), n=('id', 'count'))
-g['rating'] = genres[genres['vote_count'] >= 50].groupby('genre')['vote_average'].mean()
-g = g[g['n'] >= 30].dropna()
-g['rank_rating'] = g['rating'].rank(ascending=False, method='first').astype(int)
-g['rank_profit'] = g['profit'].rank(ascending=False, method='first').astype(int)
-g['shift'] = g['rank_rating'] - g['rank_profit']          # + means it earns better than it rates
+def rating_r2(df):
+    """Share of the variation in log box office explained by rating (film level)."""
+    f = df.dropna(subset=['revenue_adj'])
+    return f['vote_average'].corr(np.log10(f['revenue_adj'])) ** 2
+
+def rank_corr(t):
+    """Rank correlation between a genre's rating rank and its profit rank (+1 = same order)."""
+    return t['rank_rating'].corr(t['rank_profit'])
+
+g = genre_table(movies)
 N_GENRES = len(g)
 
 films = movies.dropna(subset=['revenue_adj']).copy()
 films['log_rev'] = np.log10(films['revenue_adj'])
 r = films['vote_average'].corr(films['log_rev'])
 slope, intercept = np.polyfit(films['vote_average'], films['log_rev'], 1)
+
+# ---- era check (presentation feedback): TMDb launched in 2008, so older films are rated in
+# hindsight and the older films with money data skew toward well-known titles. Re-run the two
+# headline measures on recent films only and report both numbers on the poster.
+RECENT_FROM = 2000
+recent = movies[movies['release_year'] >= RECENT_FROM]
+g_recent = genre_table(recent)
+r2_all, r2_recent = r * r, rating_r2(recent)
+rho_all, rho_recent = rank_corr(g), rank_corr(g_recent)
+n_recent = recent['revenue_adj'].notna().sum()
+older_share = (films['release_year'] < RECENT_FROM).mean()
+
+print(f'\nEra check, films released {RECENT_FROM}-2015 vs all years')
+print(f'  film level: rating explains {r2_recent:.1%} of box office ({r2_all:.1%} all years)')
+print(f'  genre level: rating-rank vs profit-rank correlation {rho_recent:+.2f} ({rho_all:+.2f} all years)')
+print(f'  {len(g_recent)} genres qualify in the recent subset (vs {len(g)})')
+print(g_recent.sort_values('rank_rating')[['rating', 'rank_rating', 'profit', 'rank_profit', 'n']]
+      .assign(profit=lambda d: d['profit'].map(lambda x: f'${x / 1e6:.0f}M')).to_string(), '\n')
 
 def film(title):
     return films.loc[films['original_title'] == title].iloc[0]
@@ -77,7 +108,24 @@ def money(x):
 
 # ------------------------------------------------------------------ canvas
 # Everything is placed in inches: x from the left edge, y from the top edge.
-W, H = 11, 21.1
+FOOTER = (
+    'Data: TMDb movie dataset, 10,865 films released 1960–2015. Money is inflation-adjusted to 2010 dollars; '
+    f'profit = revenue − budget, for the {movies["profit"].notna().sum():,} films that report both. '
+    'Revenue is box office only (no home video, TV or streaming income). '
+    'Ratings are TMDb user averages; genre averages use films with 50+ votes. '
+    'Genres need 30+ films with profit data, and a film counts toward every genre it is tagged with. '
+    'These are associations, not causes.\n'
+    f'Older films: TMDb launched in 2008, so earlier films were rated in hindsight, and older films with '
+    f'money data lean toward well-known hits and classics ({older_share:.0%} of films with revenue predate '
+    f'{RECENT_FROM}). Checking {RECENT_FROM}–2015 films alone ({n_recent:,} with revenue): rating explains '
+    f'{r2_recent:.0%} of box office ({r2_all:.0%} for all years), and genre rating and profit ranks '
+    f'correlate at {rho_recent:+.2f} ({rho_all:+.2f} for all years).'
+)
+FOOTER_WIDTH, FOOTER_LINE = 150, 0.19          # wrap width (characters), line height (inches)
+footer_lines = sum(len(textwrap.wrap(p, FOOTER_WIDTH, break_on_hyphens=False)) for p in FOOTER.split('\n'))
+
+W = 11
+H = 19.8 + 0.33 + footer_lines * FOOTER_LINE + 0.40    # page grows with the footer (3 lines = 21.1 in)
 X0, X1 = 0.75, 10.25                  # content margins
 fig = plt.figure(figsize=(W, H), facecolor=CREAM)
 page = fig.add_axes([0, 0, 1, 1], zorder=-1)
@@ -253,14 +301,7 @@ rect(0, 19.8, W, H - 19.8, CHARCOAL)
 for y in [19.9, H - 0.18]:                                   # sprocket holes
     for x in np.arange(0.25, W, 0.34):
         rect(x, y, 0.17, 0.08, CREAM, radius=0.025, alpha=0.85)
-text(W / 2, 20.13,
-     'Data: TMDb movie dataset, 10,865 films released 1960–2015. Money is inflation-adjusted to 2010 dollars; '
-     f'profit = revenue − budget, for the {movies["profit"].notna().sum():,} films that report both. '
-     'Revenue is box office only (no home video, TV or streaming income). '
-     'Ratings are TMDb user averages; genre averages use films with 50+ votes. '
-     'Genres need 30+ films with profit data, and a film counts toward every genre it is tagged with. '
-     'These are associations, not causes.',
-     9.5, width=150, color=STONE, linespacing=1.45, ha='center')
+text(W / 2, 20.13, FOOTER, 9.5, width=FOOTER_WIDTH, color=STONE, linespacing=1.45, ha='center')
 
 fig.savefig('infographic.png', dpi=200, facecolor=CREAM)
 fig.savefig('infographic.pdf', facecolor=CREAM)
